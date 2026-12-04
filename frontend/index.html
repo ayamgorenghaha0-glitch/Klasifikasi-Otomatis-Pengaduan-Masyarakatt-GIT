@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Klasifikasi & Disposisi Pengaduan Masyarakat Kota Denpasar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Instrument Serif"', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            canvas: '#F6F5F0',
+            surface: '#FFFFFF',
+            ink: '#141413',
+            graphite: '#575651',
+            line: '#DCDAD1',
+            civic: '#B93815',
+            civicHover: '#9A2D10',
+            charcoal: '#4A4945',
+            warmgray: '#8C8A82',
+            lightgray: '#C7C4B8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F6F5F0;
+      color: #141413;
+    }
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .tracking-tight-header {
+      letter-spacing: -0.025em;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F6F5F0; }
+    ::-webkit-scrollbar-thumb { background: #C7C4B8; }
+    .state-transition {
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-civic/15 selection:text-civic">
+
+  <!-- Masthead Bar (56px height, 1px bottom border) -->
+  <header class="bg-surface border-b border-line sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="w-8 h-8 bg-ink text-surface flex items-center justify-center font-mono text-[10px] font-bold tracking-wider">
+          DPS
+        </div>
+        <div class="h-6 w-px bg-line"></div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight-header text-ink font-sans">
+            Sistem Klasifikasi & Disposisi Pengaduan Masyarakat Kota Denpasar
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div id="api-badge" class="flex items-center gap-2.5 px-3 py-1.5 border border-line bg-canvas text-ink">
+          <span id="api-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          <span id="api-label" class="font-mono text-[11px] font-medium">API: GET /api/v1/dashboard/stats</span>
+        </div>
+        <button onclick="refreshAll()" class="font-mono text-[11px] font-medium text-graphite hover:text-ink underline underline-offset-2 state-transition">
+          SYNC
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-6 py-6 space-y-6">
+
+    <!-- Editorial KPI Ledger (Full-width 4-column grid separated by 1px vertical rules, zero cards) -->
+    <section class="bg-surface border border-line divide-x divide-line grid grid-cols-2 lg:grid-cols-4">
+      <div class="p-5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-graphite">Total Aduan Masuk</span>
+          <span class="font-mono-tabular text-[11px] text-graphite">ringkasan.total_aduan</span>
+        </div>
+        <p id="stat-total" class="font-mono-tabular text-3xl font-semibold text-ink">0</p>
+      </div>
+
+      <div class="p-5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-civic">Urgensi Tinggi</span>
+          <span class="font-mono-tabular text-[11px] text-civic">ringkasan.urgensi_tinggi</span>
+        </div>
+        <p id="stat-tinggi" class="font-mono-tabular text-3xl font-semibold text-civic">0</p>
+      </div>
+
+      <div class="p-5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-graphite">Tiket Selesai</span>
+          <span class="font-mono-tabular text-[11px] text-graphite">ringkasan.tiket_selesai</span>
+        </div>
+        <p id="stat-selesai" class="font-mono-tabular text-3xl font-semibold text-ink">0</p>
+      </div>
+
+      <div class="p-5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-graphite">Rerata Penyelesaian</span>
+          <span class="font-mono-tabular text-[11px] text-graphite">ringkasan.rata_rata_jam</span>
+        </div>
+        <p id="stat-durasi" class="font-mono-tabular text-3xl font-semibold text-ink">0 <span class="text-base font-normal text-graphite">jam</span></p>
+      </div>
+    </section>
+
+    <!-- Directive Banner (Left-accented 3px solid #B93815) -->
+    <section class="bg-surface border-l-[3px] border-l-civic border border-line border-l-0 px-5 py-3.5">
+      <p id="rekomendasi-text" class="text-sm text-ink leading-relaxed">
+        Menghitung ringkasan distribusi laporan per wilayah dan unit kerja...
+      </p>
+    </section>
+
+    <!-- Asymmetric Split Workspace (5 cols / 7 cols on desktop) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column — Loket Input & Live NLP Receipt (5 cols) -->
+      <div class="lg:col-span-5 bg-surface border border-line">
+        <div class="px-5 py-4 border-b border-line">
+          <h2 class="text-sm font-bold tracking-tight-header text-ink font-sans">Loket Input Pengaduan</h2>
+          <p class="text-xs text-graphite mt-1">Teks otomatis dipetakan ke kategori & OPD teknis</p>
+        </div>
+
+        <form id="complaint-form" class="p-5 space-y-4">
+          <div>
+            <label for="pelapor" class="block text-xs font-semibold text-ink mb-1.5">Identitas Pelapor</label>
+            <input type="text" id="pelapor" placeholder="Nama warga atau kosongkan (Anonim)"
+              class="w-full px-3 py-2 text-sm bg-canvas border border-line text-ink placeholder:text-graphite/60 focus:bg-surface focus:outline-none focus:border-ink state-transition" />
+          </div>
+
+          <div>
+            <label for="kecamatan" class="block text-xs font-semibold text-ink mb-1.5">Wilayah Kecamatan</label>
+            <select id="kecamatan" required
+              class="w-full px-3 py-2 text-sm bg-canvas border border-line text-ink focus:bg-surface focus:outline-none focus:border-ink state-transition">
+              <option value="Denpasar Selatan">Denpasar Selatan</option>
+              <option value="Denpasar Barat">Denpasar Barat</option>
+              <option value="Denpasar Timur">Denpasar Timur</option>
+              <option value="Denpasar Utara">Denpasar Utara</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="teks_pengaduan" class="block text-xs font-semibold text-ink">Uraian Laporan</label>
+              <span class="font-mono-tabular text-[11px] text-graphite">Min. 10 karakter</span>
+            </div>
+            <textarea id="teks_pengaduan" rows="4" required minlength="10"
+              placeholder="Contoh: Lampu PJU mati sepanjang Jl. Teuku Umar Barat dekat perempatan, rawan kecelakaan malam hari..."
+              class="w-full px-3 py-2 text-sm bg-canvas border border-line text-ink placeholder:text-graphite/60 focus:bg-surface focus:outline-none focus:border-ink state-transition leading-relaxed"></textarea>
+          </div>
+
+          <button type="submit" id="submit-btn"
+            class="w-full py-2.5 px-4 bg-civic hover:bg-civicHover text-white text-xs font-semibold uppercase tracking-wider state-transition cursor-pointer">
+            Klasifikasikan & Terbitkan Tiket
+          </button>
+        </form>
+
+        <!-- Live Classification Receipt (unboxed printed-receipt style) -->
+        <div id="prediction-result" class="hidden border-t border-line bg-canvas/70 p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-line pb-2.5">
+            <div>
+              <span class="text-[10px] font-mono uppercase tracking-wider text-graphite block">Nomor Tiket</span>
+              <span id="res-ticket" class="font-mono-tabular text-sm font-bold text-ink">ADU-000000</span>
+            </div>
+            <span id="res-urgensi" class="px-2 py-0.5 text-[11px] font-mono font-semibold border border-line">
+              Sedang
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <span class="text-[11px] text-graphite block">Kategori Prediksi</span>
+              <strong id="res-kategori" class="font-semibold text-ink mt-0.5 block">-</strong>
+            </div>
+            <div>
+              <span class="text-[11px] text-graphite block">Keyakinan Prediksi</span>
+              <span id="res-conf" class="font-mono-tabular font-semibold text-ink mt-0.5 block">0%</span>
+            </div>
+          </div>
+
+          <div class="text-xs pt-1">
+            <span class="text-[11px] text-graphite block">Disposisi OPD Tujuan</span>
+            <strong id="res-opd" class="font-semibold text-civic mt-0.5 block">-</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column — Distribution Analysis (7 cols) -->
+      <div class="lg:col-span-7 bg-surface border border-line">
+        <div class="px-5 py-4 border-b border-line">
+          <h2 class="text-sm font-bold tracking-tight-header text-ink font-sans">Sebaran Aduan Berdasarkan Klasifikasi & Wilayah</h2>
+          <p class="text-xs text-graphite mt-1">Agregasi langsung dari koleksi laporan dan hasil inferensi model</p>
+        </div>
+
+        <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-6 divide-y md:divide-y-0 md:divide-x divide-line">
+          <div class="pt-2 md:pt-0">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-graphite">Proporsi Kategori</h3>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="chartKategori"></canvas>
+            </div>
+          </div>
+
+          <div class="pt-6 md:pt-0 md:pl-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-graphite">Volume per Kecamatan</h3>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="chartKecamatan"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- OPD Triage Ledger (Full-width precision table) -->
+    <section class="bg-surface border border-line overflow-hidden">
+      <div class="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold tracking-tight-header text-ink font-sans">Antrean Tindak Lanjut Tiket OPD</h2>
+          <p class="text-xs text-graphite mt-1">Kelola status verifikasi dan penyelesaian laporan warga secara langsung</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="filter-status" onchange="loadComplaints()"
+            class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink focus:outline-none focus:border-ink state-transition">
+            <option value="">Status: Semua</option>
+            <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+            <option value="Diproses">Diproses</option>
+            <option value="Selesai">Selesai</option>
+          </select>
+          <input type="text" id="search-input" placeholder="Cari tiket..." onkeyup="loadComplaints()"
+            class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink placeholder:text-graphite/60 focus:outline-none focus:border-ink state-transition w-40">
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-canvas/80 border-b border-line text-[11px] font-mono uppercase tracking-wider text-graphite">
+              <th class="py-4 px-5 font-semibold">Tiket / Lokasi</th>
+              <th class="py-4 px-5 font-semibold">Substansi Laporan</th>
+              <th class="py-4 px-5 font-semibold">Klasifikasi & Disposisi</th>
+              <th class="py-4 px-5 font-semibold">Urgensi</th>
+              <th class="py-4 px-5 font-semibold">Status Penanganan</th>
+            </tr>
+          </thead>
+          <tbody id="complaints-tbody" class="divide-y divide-line text-xs">
+            <tr>
+              <td colspan="5" class="py-10 text-center text-graphite font-mono">Memuat data dari server...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Offline Error Banner -->
+    <div id="offline-banner" class="hidden bg-civic/10 border border-civic/30 px-5 py-3">
+      <p class="text-sm text-civic font-medium">
+        Server FastAPI tidak dapat dijangkau di http://127.0.0.1:8000. Pastikan backend berjalan.
+      </p>
+    </div>
+
+  </main>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000/api/v1";
+    let kategoriChartInstance = null;
+    let kecamatanChartInstance = null;
+
+    Chart.defaults.font.family = '"Plus Jakarta Sans", sans-serif';
+    Chart.defaults.color = '#575651';
+
+    const CHART_PALETTE = ['#141413', '#B93815', '#4A4945', '#8C8A82', '#C7C4B8'];
+
+    function urgensiStyle(urgensi) {
+      if (urgensi === "Tinggi") return "bg-civic/10 text-civic border-civic/30";
+      if (urgensi === "Rendah") return "bg-canvas text-ink border-line";
+      return "bg-canvas text-ink border-line";
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch(`${API_BASE}/dashboard/stats`);
+        if (!res.ok) throw new Error("API Error");
+        const data = await res.json();
+
+        document.getElementById("stat-total").textContent = data.ringkasan.total_aduan;
+        document.getElementById("stat-tinggi").textContent = data.ringkasan.urgensi_tinggi;
+        document.getElementById("stat-selesai").textContent = data.ringkasan.tiket_selesai;
+        document.getElementById("stat-durasi").innerHTML =
+          `${data.ringkasan.rata_rata_penyelesaian_jam} <span class="text-base font-normal text-graphite">jam</span>`;
+        document.getElementById("rekomendasi-text").textContent = data.rekomendasi_keputusan;
+
+        document.getElementById("api-dot").className = "w-1.5 h-1.5 rounded-full bg-emerald-600";
+        document.getElementById("api-label").textContent = "API: ONLINE";
+        document.getElementById("offline-banner").classList.add("hidden");
+
+        renderCharts(data.per_kategori, data.per_kecamatan);
+      } catch (err) {
+        document.getElementById("api-dot").className = "w-1.5 h-1.5 rounded-full bg-civic";
+        document.getElementById("api-label").textContent = "API: OFFLINE";
+        document.getElementById("offline-banner").classList.remove("hidden");
+      }
+    }
+
+    function renderCharts(perKategori, perKecamatan) {
+      const ctxKat = document.getElementById("chartKategori").getContext("2d");
+      if (kategoriChartInstance) kategoriChartInstance.destroy();
+
+      kategoriChartInstance = new Chart(ctxKat, {
+        type: "bar",
+        data: {
+          labels: perKategori.map(x => x.kategori),
+          datasets: [{
+            data: perKategori.map(x => x.jumlah),
+            backgroundColor: CHART_PALETTE,
+            borderColor: "#FFFFFF",
+            borderWidth: 0,
+            borderRadius: 2,
+            barThickness: 24,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: "#DCDAD1" },
+              border: { display: false },
+              ticks: { precision: 0, font: { family: '"JetBrains Mono", monospace', size: 11 } }
+            },
+            y: {
+              grid: { display: false },
+              border: { color: "#DCDAD1" },
+              ticks: { font: { size: 11 } }
+            }
+          }
+        }
+      });
+
+      const ctxKec = document.getElementById("chartKecamatan").getContext("2d");
+      if (kecamatanChartInstance) kecamatanChartInstance.destroy();
+
+      kecamatanChartInstance = new Chart(ctxKec, {
+        type: "bar",
+        data: {
+          labels: perKecamatan.map(x => x.kecamatan.replace("Denpasar ", "Dps. ")),
+          datasets: [{
+            label: "Jumlah Tiket",
+            data: perKecamatan.map(x => x.jumlah),
+            backgroundColor: "#141413",
+            hoverBackgroundColor: "#B93815",
+            borderRadius: 2,
+            barThickness: 28
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: "#DCDAD1" },
+              border: { display: false },
+              ticks: { precision: 0, font: { family: '"JetBrains Mono", monospace', size: 11 } }
+            },
+            x: {
+              grid: { display: false },
+              border: { color: "#DCDAD1" },
+              ticks: { font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    async function loadComplaints() {
+      const statusFilter = document.getElementById("filter-status").value;
+      const searchQuery = document.getElementById("search-input").value.trim();
+
+      let url = `${API_BASE}/complaints`;
+      const params = new URLSearchParams();
+      if (statusFilter) params.append("status", statusFilter);
+      if (searchQuery) params.append("search", searchQuery);
+      if (params.toString()) url += `?${params.toString()}`;
+
+      const tbody = document.getElementById("complaints-tbody");
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data.items || data.items.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-graphite">Tidak ada tiket yang sesuai dengan filter saat ini.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = data.items.map(item => `
+          <tr class="hover:bg-canvas/50 state-transition">
+            <td class="py-4 px-5 align-top whitespace-nowrap">
+              <div class="font-mono-tabular font-semibold text-ink">${item.ticket_id}</div>
+              <div class="text-ink mt-1 font-medium">${item.kecamatan}</div>
+              <div class="text-[11px] text-graphite mt-0.5">${item.pelapor_dummy}</div>
+            </td>
+            <td class="py-4 px-5 align-top max-w-md text-ink leading-relaxed">
+              ${item.teks_pengaduan}
+            </td>
+            <td class="py-4 px-5 align-top">
+              <span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-canvas border border-line text-ink rounded-sm max-w-[2px]">
+                ${item.kategori_prediksi || "-"}
+              </span>
+              <div class="text-ink font-medium mt-1.5">${item.opd_tujuan || "-"}</div>
+              <div class="font-mono-tabular text-[11px] text-graphite mt-0.5">Skor: ${item.confidence_score || 0}%</div>
+            </td>
+            <td class="py-4 px-5 align-top whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 text-[11px] font-mono font-semibold border rounded-sm max-w-[2px] ${urgensiStyle(item.tingkat_urgensi)}">
+                ${item.tingkat_urgensi || "Sedang"}
+              </span>
+            </td>
+            <td class="py-4 px-5 align-top whitespace-nowrap">
+              <select onchange="updateStatus('${item.ticket_id}', this.value)"
+                class="px-2.5 py-1.5 text-xs bg-surface border border-line text-ink font-medium focus:outline-none focus:border-ink cursor-pointer state-transition">
+                <option value="Menunggu Verifikasi" ${item.status_tindak_lanjut === "Menunggu Verifikasi" ? "selected" : ""}>Menunggu Verifikasi</option>
+                <option value="Diproses" ${item.status_tindak_lanjut === "Diproses" ? "selected" : ""}>Diproses</option>
+                <option value="Selesai" ${item.status_tindak_lanjut === "Selesai" ? "selected" : ""}>Selesai</option>
+              </select>
+            </td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-civic font-mono">Gagal terhubung ke server FastAPI (http://127.0.0.1:8000).</td></tr>`;
+      }
+    }
+
+    async function updateStatus(ticketId, newStatus) {
+      const select = event.target;
+      const originalValue = select.value;
+      select.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/complaints/${ticketId}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status_tindak_lanjut: newStatus })
+        });
+
+        if (res.ok) {
+          refreshAll();
+        } else {
+          select.value = originalValue;
+          select.disabled = false;
+        }
+      } catch (err) {
+        select.value = originalValue;
+        select.disabled = false;
+      }
+    }
+
+    document.getElementById("complaint-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.textContent = "MEMPROSES KLASIFIKASI...";
+
+      const payload = {
+        pelapor_dummy: document.getElementById("pelapor").value.trim() || "Warga Denpasar (Anonim)",
+        kecamatan: document.getElementById("kecamatan").value,
+        teks_pengaduan: document.getElementById("teks_pengaduan").value.trim()
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/complaints`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+
+        if (res.ok) {
+          const d = result.data;
+          document.getElementById("res-ticket").textContent = d.ticket_id;
+          document.getElementById("res-kategori").textContent = d.kategori_prediksi;
+          document.getElementById("res-conf").textContent = `${d.confidence_score}%`;
+          document.getElementById("res-opd").textContent = d.opd_tujuan;
+
+          const urgEl = document.getElementById("res-urgensi");
+          urgEl.textContent = d.tingkat_urgensi;
+          urgEl.className = `px-2 py-0.5 text-[11px] font-mono font-semibold border border-line rounded-sm max-w-[2px] ${urgensiStyle(d.tingkat_urgensi)}`;
+
+          document.getElementById("prediction-result").classList.remove("hidden");
+          document.getElementById("teks_pengaduan").value = "";
+          refreshAll();
+        } else {
+          alert(result.detail || "Gagal memproses pengaduan.");
+        }
+      } catch (err) {
+        alert("Server FastAPI belum menyala di http://127.0.0.1:8000");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Klasifikasikan & Terbitkan Tiket";
+      }
+    });
+
+    function refreshAll() {
+      loadStats();
+      loadComplaints();
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
