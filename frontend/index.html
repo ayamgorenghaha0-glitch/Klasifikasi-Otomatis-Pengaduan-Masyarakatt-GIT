@@ -19,13 +19,13 @@
             mono: ['"JetBrains Mono"', 'monospace'],
           },
           colors: {
-            canvas: '#F6F5F0',
-            surface: '#FFFFFF',
-            ink: '#141413',
-            graphite: '#575651',
-            line: '#DCDAD1',
-            civic: '#B93815',
-            civicHover: '#9A2D10',
+                       canvas: 'rgb(var(--canvas) / <alpha-value>)',
+            surface: 'rgb(var(--surface) / <alpha-value>)',
+            ink: 'rgb(var(--ink) / <alpha-value>)',
+            graphite: 'rgb(var(--graphite) / <alpha-value>)',
+            line: 'rgb(var(--line) / <alpha-value>)',
+            civic: 'rgb(var(--civic) / <alpha-value>)',
+            civicHover: 'rgb(var(--civicHover) / <alpha-value>)',
             charcoal: '#4A4945',
             warmgray: '#8C8A82',
             lightgray: '#C7C4B8',
@@ -52,7 +52,35 @@
     .state-transition {
       transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
+
+    :root {
+      --canvas: 246 245 240;
+      --surface: 255 255 255;
+      --ink: 20 20 19;
+      --graphite: 87 86 81;
+      --line: 220 218 209;
+      --civic: 185 56 21;
+      --civicHover: 154 45 16;
+      color-scheme: light;
+    }
+    html.dark {
+      --canvas: 18 18 17;
+      --surface: 28 28 26;
+      --ink: 240 238 230;
+      --graphite: 214 212 204;
+      --line: 58 57 52;
+      --civic: 220 90 55;
+      --civicHover: 236 112 78;
+      color-scheme: dark;
+    }
+    body {
+      background-color: rgb(var(--canvas));
+      color: rgb(var(--ink));
+    }
+    ::-webkit-scrollbar-track { background: rgb(var(--canvas)); }
+    ::-webkit-scrollbar-thumb { background: rgb(var(--line)); }
   </style>
+      
 </head>
 <body class="antialiased selection:bg-civic/15 selection:text-civic">
 
@@ -76,6 +104,7 @@
           <span id="api-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
           <span id="api-label" class="font-mono text-[11px] font-medium">API: GET /api/v1/dashboard/stats</span>
         </div>
+        <button id="theme-btn" onclick="toggleTheme()" class="font-mono text-[11px] font-medium text-graphite hover:text-ink border border-line px-2.5 py-1.5 state-transition">GELAP</button>
         <button onclick="refreshAll()" class="font-mono text-[11px] font-medium text-graphite hover:text-ink underline underline-offset-2 state-transition">
           SYNC
         </button>
@@ -227,6 +256,12 @@
             </div>
           </div>
         </div>
+                <div class="border-t border-line p-5">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-graphite mb-3">Proporsi Urgensi</h3>
+          <div class="h-48 relative">
+            <canvas id="chartUrgensi"></canvas>
+          </div>
+        </div>
       </div>
 
     </section>
@@ -240,14 +275,41 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <select id="filter-status" onchange="loadComplaints()"
+          <select id="filter-status" onchange="applyFilters()"
             class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink focus:outline-none focus:border-ink state-transition">
             <option value="">Status: Semua</option>
             <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
             <option value="Diproses">Diproses</option>
             <option value="Selesai">Selesai</option>
           </select>
-          <input type="text" id="search-input" placeholder="Cari tiket..." onkeyup="loadComplaints()"
+                    <select id="filter-kategori" onchange="applyFilters()"
+            class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink focus:outline-none focus:border-ink state-transition">
+            <option value="">Kategori: Semua</option>
+            <option value="Jalan &amp; Infrastruktur">Jalan &amp; Infrastruktur</option>
+            <option value="Kependudukan &amp; Layanan Publik">Kependudukan &amp; Layanan Publik</option>
+            <option value="Air &amp; Drainase">Air &amp; Drainase</option>
+            <option value="Sampah &amp; Kebersihan">Sampah &amp; Kebersihan</option>
+            <option value="Ketertiban &amp; Lalu Lintas">Ketertiban &amp; Lalu Lintas</option>
+            <option value="Kesehatan">Kesehatan</option>
+          </select>
+
+          <select id="filter-urgensi" onchange="applyFilters()"
+            class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink focus:outline-none focus:border-ink state-transition">
+            <option value="">Urgensi: Semua</option>
+            <option value="Tinggi">Tinggi</option>
+            <option value="Sedang">Sedang</option>
+            <option value="Rendah">Rendah</option>
+          </select>
+
+          <select id="filter-kecamatan" onchange="applyFilters()"
+            class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink focus:outline-none focus:border-ink state-transition">
+            <option value="">Kecamatan: Semua</option>
+            <option value="Denpasar Selatan">Denpasar Selatan</option>
+            <option value="Denpasar Barat">Denpasar Barat</option>
+            <option value="Denpasar Timur">Denpasar Timur</option>
+            <option value="Denpasar Utara">Denpasar Utara</option>
+          </select>
+          <input type="text" id="search-input" placeholder="Cari tiket..." onkeyup="applyFilters()"
             class="px-3 py-1.5 text-xs bg-canvas border border-line text-ink placeholder:text-graphite/60 focus:outline-none focus:border-ink state-transition w-40">
         </div>
       </div>
@@ -283,20 +345,88 @@
 
   <script>
     const API_BASE = "http://127.0.0.1:8000/api/v1";
+
+            function applyTheme(mode) {
+      document.documentElement.classList.toggle("dark", mode === "dark");
+      const btn = document.getElementById("theme-btn");
+      if (btn) btn.textContent = mode === "dark" ? "TERANG" : "GELAP";
+
+      const gelap = mode === "dark";
+      Chart.defaults.color = gelap ? "#F0EEE6" : "#575651";
+      GRID_COLOR = gelap ? "#3A3934" : "#DCDAD1";
+      BAR_COLOR = gelap ? "#E8E6DC" : "#141413";
+      SURFACE_COLOR = gelap ? "#1C1C1A" : "#FFFFFF";
+      CHART_PALETTE = gelap
+        ? ['#E8E6DC', '#DC5A37', '#A8A69D', '#7A786F', '#4A4945', '#5FB38A']
+        : ['#141413', '#B93815', '#4A4945', '#8C8A82', '#C7C4B8', '#2F6B4F'];
+    }
+
+    function toggleTheme() {
+      const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      applyTheme(next);
+      refreshAll();
+    }
     let kategoriChartInstance = null;
     let kecamatanChartInstance = null;
 
     Chart.defaults.font.family = '"Plus Jakarta Sans", sans-serif';
     Chart.defaults.color = '#575651';
 
-    const CHART_PALETTE = ['#141413', '#B93815', '#4A4945', '#8C8A82', '#C7C4B8'];
-
+    let CHART_PALETTE = ['#141413', '#B93815', '#4A4945', '#8C8A82', '#C7C4B8', '#2F6B4F'];
+      const KATEGORI_URUT = ["Jalan & Infrastruktur", "Kependudukan & Layanan Publik", "Air & Drainase", "Sampah & Kebersihan", "Ketertiban & Lalu Lintas", "Kesehatan"];
+    let GRID_COLOR = "#DCDAD1";
+    let BAR_COLOR = "#141413";
+    let SURFACE_COLOR = "#FFFFFF";
+    
     function urgensiStyle(urgensi) {
-      if (urgensi === "Tinggi") return "bg-civic/10 text-civic border-civic/30";
-      if (urgensi === "Rendah") return "bg-canvas text-ink border-line";
-      return "bg-canvas text-ink border-line";
+      if (urgensi === "Tinggi") return "bg-red-100 text-red-800 border-red-300";
+      if (urgensi === "Rendah") return "bg-green-100 text-green-800 border-green-300";
+      return "bg-amber-100 text-amber-800 border-amber-300";
     }
 
+    function statusStyle(status) {
+      if (status ==="Selesai") return "bg-green-100 text-green-800 border-green-300";
+      if (status ==="Diproses") return "bg-blue-100 text-blue-800 border-blue-300";
+      return "bg-stone-100 text-stone-700 border-stone-300";
+    }
+
+        let allComplaints = [];
+
+            let urgensiChartInstance = null;
+
+    function renderUrgensiChart() {
+      const hitung = { Tinggi: 0, Sedang: 0, Rendah: 0 };
+      allComplaints.forEach(item => {
+        const u = item.tingkat_urgensi || "Sedang";
+        if (hitung[u] !== undefined) hitung[u]++;
+      });
+
+      const canvas = document.getElementById("chartUrgensi");
+      if (!canvas) return;
+      if (urgensiChartInstance) urgensiChartInstance.destroy();
+
+      urgensiChartInstance = new Chart(canvas.getContext("2d"), {
+        type: "doughnut",
+        data: {
+          labels: ["Tinggi", "Sedang", "Rendah"],
+          datasets: [{
+            data: [hitung.Tinggi, hitung.Sedang, hitung.Rendah],
+            backgroundColor: ["#DC2626", "#F59E0B", "#16A34A"],
+            borderColor: "SURFACE_COLOR",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "60%",
+          plugins: {
+            legend: { position: "right", labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    }
     async function loadStats() {
       try {
         const res = await fetch(`${API_BASE}/dashboard/stats`);
@@ -322,6 +452,92 @@
       }
     }
 
+    function getVal(id) {
+      const el = document.getElementById(id);
+      return el ? el.value.trim() : "";
+    }
+
+    async function loadComplaints() {
+      const tbody = document.getElementById("complaints-tbody");
+      try {
+        const res = await fetch(`${API_BASE}/complaints?limit=200`);
+        if (!res.ok) throw new Error("API Error");
+        const data = await res.json();
+        allComplaints = data.items || [];
+
+        renderUrgensiChart();
+        applyFilters();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-civic font-mono">Gagal terhubung ke server FastAPI (http://127.0.0.1:8000).</td></tr>`;
+      }
+    }
+
+    function applyFilters() {
+      const status = getVal("filter-status");
+      const kategori = getVal("filter-kategori");
+      const urgensi = getVal("filter-urgensi");
+      const kecamatan = getVal("filter-kecamatan");
+      const q = getVal("search-input").toLowerCase();
+
+      const hasil = allComplaints.filter(item => {
+        if (status && item.status_tindak_lanjut !== status) return false;
+        if (kategori && item.kategori_prediksi !== kategori) return false;
+        if (urgensi && (item.tingkat_urgensi || "Sedang") !== urgensi) return false;
+        if (kecamatan && item.kecamatan !== kecamatan) return false;
+        if (q) {
+          const teksGabungan = [
+            item.ticket_id, item.teks_pengaduan, item.pelapor_dummy,
+            item.kecamatan, item.kategori_prediksi, item.opd_tujuan
+          ].join(" ").toLowerCase();
+          if (!teksGabungan.includes(q)) return false;
+        }
+        return true;
+      });
+
+      renderTable(hasil);
+    }
+
+    function renderTable(items) {
+      const tbody = document.getElementById("complaints-tbody");
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-graphite">Tidak ada tiket yang sesuai dengan filter saat ini.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(item => `
+        <tr class="hover:bg-canvas/50 state-transition">
+          <td class="py-4 px-5 align-top whitespace-nowrap">
+            <div class="font-mono-tabular font-semibold text-ink">${item.ticket_id}</div>
+            <div class="text-ink mt-1 font-medium">${item.kecamatan}</div>
+            <div class="text-[11px] text-graphite mt-0.5">${item.pelapor_dummy}</div>
+          </td>
+          <td class="py-4 px-5 align-top max-w-md text-ink leading-relaxed">
+            ${item.teks_pengaduan}
+          </td>
+          <td class="py-4 px-5 align-top">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-canvas border border-line text-ink rounded-sm max-w-[2px]">
+              ${item.kategori_prediksi || "-"}
+            </span>
+            <div class="text-ink font-medium mt-1.5">${item.opd_tujuan || "-"}</div>
+            <div class="font-mono-tabular text-[11px] text-graphite mt-0.5">Skor: ${item.confidence_score || 0}%</div>
+          </td>
+          <td class="py-4 px-5 align-top whitespace-nowrap">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-mono font-semibold border rounded-sm${urgensiStyle(item.tingkat_urgensi)}">
+              ${item.tingkat_urgensi || "Sedang"}
+            </span>
+          </td>
+          <td class="py-4 px-5 align-top whitespace-nowrap">
+            <select onchange="updateStatus('${item.ticket_id}', this.value)"
+              class="px-2.5 py-1.5 text-xs border font-medium focus:outline-none cursor-pointer state-transition ${statusStyle(item.status_tindak_lanjut)}">              <option value="Menunggu Verifikasi" ${item.status_tindak_lanjut === "Menunggu Verifikasi" ? "selected" : ""}>Menunggu Verifikasi</option>
+              <option value="Diproses" ${item.status_tindak_lanjut === "Diproses" ? "selected" : ""}>Diproses</option>
+              <option value="Selesai" ${item.status_tindak_lanjut === "Selesai" ? "selected" : ""}>Selesai</option>
+            </select>
+          </td>
+        </tr>
+      `).join("");
+    }
+
     function renderCharts(perKategori, perKecamatan) {
       const ctxKat = document.getElementById("chartKategori").getContext("2d");
       if (kategoriChartInstance) kategoriChartInstance.destroy();
@@ -332,8 +548,7 @@
           labels: perKategori.map(x => x.kategori),
           datasets: [{
             data: perKategori.map(x => x.jumlah),
-            backgroundColor: CHART_PALETTE,
-            borderColor: "#FFFFFF",
+            backgroundColor: perKategori.map(x => CHART_PALETTE[Math.max(KATEGORI_URUT.indexOf(x.kategori), 0)]),            borderColor: "SURFACE_COLOR",
             borderWidth: 0,
             borderRadius: 2,
             barThickness: 24,
@@ -349,13 +564,13 @@
           scales: {
             x: {
               beginAtZero: true,
-              grid: { color: "#DCDAD1" },
+              grid: { color: "GRID_COLOR" },
               border: { display: false },
               ticks: { precision: 0, font: { family: '"JetBrains Mono", monospace', size: 11 } }
             },
             y: {
               grid: { display: false },
-              border: { color: "#DCDAD1" },
+              border: { color: "GRID_COLOR" },
               ticks: { font: { size: 11 } }
             }
           }
@@ -372,7 +587,7 @@
           datasets: [{
             label: "Jumlah Tiket",
             data: perKecamatan.map(x => x.jumlah),
-            backgroundColor: "#141413",
+            backgroundColor: BAR_COLOR,
             hoverBackgroundColor: "#B93815",
             borderRadius: 2,
             barThickness: 28
@@ -387,76 +602,18 @@
           scales: {
             y: {
               beginAtZero: true,
-              grid: { color: "#DCDAD1" },
+              grid: { color: "GRID_COLOR" },
               border: { display: false },
               ticks: { precision: 0, font: { family: '"JetBrains Mono", monospace', size: 11 } }
             },
             x: {
               grid: { display: false },
-              border: { color: "#DCDAD1" },
+              border: { color: "GRID_COLOR" },
               ticks: { font: { size: 11 } }
             }
           }
         }
       });
-    }
-
-    async function loadComplaints() {
-      const statusFilter = document.getElementById("filter-status").value;
-      const searchQuery = document.getElementById("search-input").value.trim();
-
-      let url = `${API_BASE}/complaints`;
-      const params = new URLSearchParams();
-      if (statusFilter) params.append("status", statusFilter);
-      if (searchQuery) params.append("search", searchQuery);
-      if (params.toString()) url += `?${params.toString()}`;
-
-      const tbody = document.getElementById("complaints-tbody");
-
-      try {
-        const res = await fetch(url);
-        const data = await res.json();
-
-        if (!data.items || data.items.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-graphite">Tidak ada tiket yang sesuai dengan filter saat ini.</td></tr>`;
-          return;
-        }
-
-        tbody.innerHTML = data.items.map(item => `
-          <tr class="hover:bg-canvas/50 state-transition">
-            <td class="py-4 px-5 align-top whitespace-nowrap">
-              <div class="font-mono-tabular font-semibold text-ink">${item.ticket_id}</div>
-              <div class="text-ink mt-1 font-medium">${item.kecamatan}</div>
-              <div class="text-[11px] text-graphite mt-0.5">${item.pelapor_dummy}</div>
-            </td>
-            <td class="py-4 px-5 align-top max-w-md text-ink leading-relaxed">
-              ${item.teks_pengaduan}
-            </td>
-            <td class="py-4 px-5 align-top">
-              <span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-canvas border border-line text-ink rounded-sm max-w-[2px]">
-                ${item.kategori_prediksi || "-"}
-              </span>
-              <div class="text-ink font-medium mt-1.5">${item.opd_tujuan || "-"}</div>
-              <div class="font-mono-tabular text-[11px] text-graphite mt-0.5">Skor: ${item.confidence_score || 0}%</div>
-            </td>
-            <td class="py-4 px-5 align-top whitespace-nowrap">
-              <span class="inline-block px-2 py-0.5 text-[11px] font-mono font-semibold border rounded-sm max-w-[2px] ${urgensiStyle(item.tingkat_urgensi)}">
-                ${item.tingkat_urgensi || "Sedang"}
-              </span>
-            </td>
-            <td class="py-4 px-5 align-top whitespace-nowrap">
-              <select onchange="updateStatus('${item.ticket_id}', this.value)"
-                class="px-2.5 py-1.5 text-xs bg-surface border border-line text-ink font-medium focus:outline-none focus:border-ink cursor-pointer state-transition">
-                <option value="Menunggu Verifikasi" ${item.status_tindak_lanjut === "Menunggu Verifikasi" ? "selected" : ""}>Menunggu Verifikasi</option>
-                <option value="Diproses" ${item.status_tindak_lanjut === "Diproses" ? "selected" : ""}>Diproses</option>
-                <option value="Selesai" ${item.status_tindak_lanjut === "Selesai" ? "selected" : ""}>Selesai</option>
-              </select>
-            </td>
-          </tr>
-        `).join("");
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-civic font-mono">Gagal terhubung ke server FastAPI (http://127.0.0.1:8000).</td></tr>`;
-      }
     }
 
     async function updateStatus(ticketId, newStatus) {
@@ -512,7 +669,7 @@
 
           const urgEl = document.getElementById("res-urgensi");
           urgEl.textContent = d.tingkat_urgensi;
-          urgEl.className = `px-2 py-0.5 text-[11px] font-mono font-semibold border border-line rounded-sm max-w-[2px] ${urgensiStyle(d.tingkat_urgensi)}`;
+          urgEl.className = `px-2 py-0.5 text-[11px] font-mono font-semibold border border-line rounded-sm${urgensiStyle(d.tingkat_urgensi)}`;
 
           document.getElementById("prediction-result").classList.remove("hidden");
           document.getElementById("teks_pengaduan").value = "";
@@ -533,6 +690,9 @@
       loadComplaints();
     }
 
+   let savedTheme = "light";
+   try { savedTheme = localStorage.getItem("theme") || "light"; } catch (e) {}
+   applyTheme(savedTheme);
     refreshAll();
   </script>
 </body>
